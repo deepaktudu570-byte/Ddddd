@@ -1,0 +1,6 @@
+{
+  "name": "S.D.Y.C Uparsholi",
+  "description": "Official football club management app for S.D.Y.C Uparsholi featuring members, matches, fixtures, club funds, gallery, announcements, and offline sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

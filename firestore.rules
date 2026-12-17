@@ -1,0 +1,374 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything not explicitly permitted
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'tududeepak29@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 1. Members validation
+    function isValidMember(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.jerseyNumber is int && data.jerseyNumber >= 0 && data.jerseyNumber <= 99 &&
+             data.position in ['Goalkeeper', 'Defender', 'Midfielder', 'Forward', 'Coach', 'Staff'] &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.active is bool &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('roleNote' in data) || (data.roleNote is string && data.roleNote.size() <= 60)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 450000)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('joinedDate' in data) || (data.joinedDate is string && data.joinedDate.size() <= 40));
+    }
+
+    match /members/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(memberId) &&
+                       incoming().keys().hasAll(['name', 'jerseyNumber', 'position', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'jerseyNumber', 'position', 'phone', 'email', 'roleNote', 'photoBase64', 'photoUrl', 'joinedDate', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMember(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(memberId) &&
+                       isValidMember(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'jerseyNumber', 'position', 'phone', 'email', 'roleNote', 'photoBase64', 'photoUrl', 'joinedDate', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // 2. Games validation
+    function isValidGame(data) {
+      return data.opponent is string && data.opponent.size() >= 1 && data.opponent.size() <= 80 &&
+             data.matchDate is string && data.matchDate.size() >= 1 && data.matchDate.size() <= 40 &&
+             data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 100 &&
+             data.status in ['UPCOMING', 'LIVE', 'COMPLETED'] &&
+             data.homeScore is int && data.homeScore >= 0 && data.homeScore <= 99 &&
+             data.awayScore is int && data.awayScore >= 0 && data.awayScore <= 99 &&
+             (!('matchTime' in data) || (data.matchTime is string && data.matchTime.size() <= 30)) &&
+             (!('tournament' in data) || (data.tournament is string && data.tournament.size() <= 80)) &&
+             (!('resultLabel' in data) || (data.resultLabel is string && data.resultLabel.size() <= 20)) &&
+             (!('scorers' in data) || (data.scorers is string && data.scorers.size() <= 200)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 450000));
+    }
+
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(gameId) &&
+                       incoming().keys().hasAll(['opponent', 'matchDate', 'venue', 'status', 'homeScore', 'awayScore', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['opponent', 'matchDate', 'matchTime', 'venue', 'tournament', 'status', 'homeScore', 'awayScore', 'resultLabel', 'scorers', 'notes', 'photoBase64', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidGame(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(gameId) &&
+                       isValidGame(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['opponent', 'matchDate', 'matchTime', 'venue', 'tournament', 'status', 'homeScore', 'awayScore', 'resultLabel', 'scorers', 'notes', 'photoBase64', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    // 3. Fixtures validation
+    function isValidFixture(data) {
+      return data.opponent is string && data.opponent.size() >= 1 && data.opponent.size() <= 80 &&
+             data.matchDate is string && data.matchDate.size() >= 1 && data.matchDate.size() <= 40 &&
+             data.matchTime is string && data.matchTime.size() >= 1 && data.matchTime.size() <= 30 &&
+             data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 100 &&
+             data.tournament is string && data.tournament.size() >= 1 && data.tournament.size() <= 80 &&
+             data.status in ['SCHEDULED', 'POSTPONED', 'COMPLETED', 'CANCELLED'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    match /fixtures/{fixtureId} {
+      allow get: if isValidId(fixtureId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(fixtureId) &&
+                       incoming().keys().hasAll(['opponent', 'matchDate', 'matchTime', 'venue', 'tournament', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['opponent', 'matchDate', 'matchTime', 'venue', 'tournament', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidFixture(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(fixtureId) &&
+                       isValidFixture(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['opponent', 'matchDate', 'matchTime', 'venue', 'tournament', 'status', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(fixtureId);
+    }
+
+    // 4. Money Collection validation
+    function isValidMoneyRecord(data) {
+      return data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 10000000 &&
+             data.recordType in ['CONTRIBUTION', 'EXPENSE', 'SPONSORSHIP'] &&
+             data.status in ['PAID', 'PENDING'] &&
+             data.paymentDate is string && data.paymentDate.size() >= 1 && data.paymentDate.size() <= 40 &&
+             data.monthYear is string && data.monthYear.size() >= 1 && data.monthYear.size() <= 20 &&
+             data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 120 &&
+             (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 128)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    match /money_records/{recordId} {
+      allow get: if isValidId(recordId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll(['memberName', 'amount', 'recordType', 'status', 'paymentDate', 'monthYear', 'purpose', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['memberId', 'memberName', 'amount', 'recordType', 'status', 'paymentDate', 'monthYear', 'purpose', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMoneyRecord(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(recordId) &&
+                       isValidMoneyRecord(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberId', 'memberName', 'amount', 'recordType', 'status', 'paymentDate', 'monthYear', 'purpose', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // 5. Gallery Photos validation
+    function isValidGalleryPhoto(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.album in ['Tournaments', 'Matches', 'Celebrations', 'Team Photos'] &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() <= 300)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 450000)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('takenDate' in data) || (data.takenDate is string && data.takenDate.size() <= 40));
+    }
+
+    match /gallery_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(photoId) &&
+                       incoming().keys().hasAll(['title', 'album', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'album', 'caption', 'photoBase64', 'photoUrl', 'takenDate', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidGalleryPhoto(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(photoId) &&
+                       isValidGalleryPhoto(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'album', 'caption', 'photoBase64', 'photoUrl', 'takenDate', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    // 6. Announcements validation
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             data.category in ['MATCH', 'NOTICE', 'FINANCE', 'GALLERY', 'GENERAL'] &&
+             data.pinned is bool &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 120)) &&
+             (!('attachmentText' in data) || (data.attachmentText is string && data.attachmentText.size() <= 1000));
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().keys().hasAll(['title', 'body', 'category', 'pinned', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'category', 'pinned', 'attachmentName', 'attachmentText', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidAnnouncement(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'pinned', 'attachmentName', 'attachmentText', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // 7. Club Info (Contact Us & About Club)
+    function isValidClubInfo(data) {
+      return data.clubName is string && data.clubName.size() >= 1 && data.clubName.size() <= 80 &&
+             data.welcomeMessage is string && data.welcomeMessage.size() >= 1 && data.welcomeMessage.size() <= 300 &&
+             (!('contactPerson' in data) || (data.contactPerson is string && data.contactPerson.size() <= 80)) &&
+             (!('mobileNumber' in data) || (data.mobileNumber is string && data.mobileNumber.size() <= 30)) &&
+             (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 150)) &&
+             (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 400)) &&
+             (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300)) &&
+             (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
+             (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+             (!('introduction' in data) || (data.introduction is string && data.introduction.size() <= 1500)) &&
+             (!('history' in data) || (data.history is string && data.history.size() <= 2000)) &&
+             (!('achievements' in data) || (data.achievements is string && data.achievements.size() <= 1500)) &&
+             (!('tournaments' in data) || (data.tournaments is string && data.tournaments.size() <= 1500)) &&
+             (!('awards' in data) || (data.awards is string && data.awards.size() <= 1500)) &&
+             (!('rulesAndRegulations' in data) || (data.rulesAndRegulations is string && data.rulesAndRegulations.size() <= 2000)) &&
+             (!('visionAndMission' in data) || (data.visionAndMission is string && data.visionAndMission.size() <= 1500));
+    }
+
+    match /club_info/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       docId == 'profile' &&
+                       incoming().keys().hasAll(['clubName', 'welcomeMessage', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'clubName', 'welcomeMessage', 'contactPerson', 'mobileNumber', 'whatsappNumber',
+                         'email', 'locationName', 'mapsUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl',
+                         'introduction', 'history', 'achievements', 'tournaments', 'awards',
+                         'rulesAndRegulations', 'visionAndMission', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidClubInfo(incoming());
+      allow update: if isAdmin() &&
+                       docId == 'profile' &&
+                       isValidClubInfo(incoming()) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'clubName', 'welcomeMessage', 'contactPerson', 'mobileNumber', 'whatsappNumber',
+                         'email', 'locationName', 'mapsUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl',
+                         'introduction', 'history', 'achievements', 'tournaments', 'awards',
+                         'rulesAndRegulations', 'visionAndMission', 'updatedAt'
+                       ]);
+      allow delete: if false;
+    }
+
+    // 8. Admin Security Config (strictly Admin-only read/write!)
+    function isValidAdminConfig(data) {
+      return data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128 &&
+             data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 128;
+    }
+
+    match /admin_config/{docId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'security' &&
+                               incoming().keys().hasAll(['passwordHash', 'salt', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['passwordHash', 'salt', 'updatedAt']) &&
+                               isValidTimestamp(incoming().updatedAt) &&
+                               isValidAdminConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 9. Club Design Config (publicly readable live theme/layout, strictly Admin-only write)
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidClubDesign(data) {
+      return isValidHexColor(data.primaryColorHex) &&
+             isValidHexColor(data.secondaryColorHex) &&
+             isValidHexColor(data.accentColorHex) &&
+             isValidHexColor(data.darkBackgroundHex) &&
+             isValidHexColor(data.darkSurfaceHex) &&
+             isValidHexColor(data.lightBackgroundHex) &&
+             isValidHexColor(data.lightSurfaceHex) &&
+             (!('forceDarkMode' in data) || data.forceDarkMode is bool) &&
+             data.cardCornerRadiusDp is int && data.cardCornerRadiusDp >= 4 && data.cardCornerRadiusDp <= 32 &&
+             data.cardBorderWidthDp is int && data.cardBorderWidthDp >= 0 && data.cardBorderWidthDp <= 4 &&
+             data.heroBannerHeightDp is int && data.heroBannerHeightDp >= 160 && data.heroBannerHeightDp <= 340 &&
+             data.typographyStyle in ['ATHLETIC', 'MODERN', 'TECH_MONO'] &&
+             data.homeLayoutStyle in ['GRID', 'LIST', 'COMPACT'] &&
+             data.heroBadgeText is string && data.heroBadgeText.size() >= 1 && data.heroBadgeText.size() <= 40 &&
+             data.commandCenterTitle is string && data.commandCenterTitle.size() >= 1 && data.commandCenterTitle.size() <= 60 &&
+             data.membersCardTitle is string && data.membersCardTitle.size() >= 1 && data.membersCardTitle.size() <= 40 &&
+             data.gamesCardTitle is string && data.gamesCardTitle.size() >= 1 && data.gamesCardTitle.size() <= 40 &&
+             data.moneyCardTitle is string && data.moneyCardTitle.size() >= 1 && data.moneyCardTitle.size() <= 40 &&
+             data.fixturesCardTitle is string && data.fixturesCardTitle.size() >= 1 && data.fixturesCardTitle.size() <= 40 &&
+             data.showHeroBanner is bool &&
+             data.showQuickCards is bool &&
+             data.showUpcomingMatch is bool &&
+             data.showRecentResults is bool &&
+             data.showAnnouncements is bool &&
+             data.showGalleryStrip is bool &&
+             (!('designNotes' in data) || (data.designNotes is string && data.designNotes.size() <= 500));
+    }
+
+    match /club_design/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+                       docId == 'config' &&
+                       incoming().keys().hasAll([
+                         'primaryColorHex', 'secondaryColorHex', 'accentColorHex',
+                         'darkBackgroundHex', 'darkSurfaceHex', 'lightBackgroundHex', 'lightSurfaceHex',
+                         'cardCornerRadiusDp', 'cardBorderWidthDp', 'heroBannerHeightDp',
+                         'typographyStyle', 'homeLayoutStyle', 'heroBadgeText', 'commandCenterTitle',
+                         'membersCardTitle', 'gamesCardTitle', 'moneyCardTitle', 'fixturesCardTitle',
+                         'showHeroBanner', 'showQuickCards', 'showUpcomingMatch',
+                         'showRecentResults', 'showAnnouncements', 'showGalleryStrip', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'primaryColorHex', 'secondaryColorHex', 'accentColorHex',
+                         'darkBackgroundHex', 'darkSurfaceHex', 'lightBackgroundHex', 'lightSurfaceHex',
+                         'forceDarkMode', 'cardCornerRadiusDp', 'cardBorderWidthDp', 'heroBannerHeightDp',
+                         'typographyStyle', 'homeLayoutStyle', 'heroBadgeText', 'commandCenterTitle',
+                         'membersCardTitle', 'gamesCardTitle', 'moneyCardTitle', 'fixturesCardTitle',
+                         'showHeroBanner', 'showQuickCards', 'showUpcomingMatch',
+                         'showRecentResults', 'showAnnouncements', 'showGalleryStrip',
+                         'designNotes', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidClubDesign(incoming());
+      allow update: if isAdmin() &&
+                       docId == 'config' &&
+                       isValidClubDesign(incoming()) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'primaryColorHex', 'secondaryColorHex', 'accentColorHex',
+                         'darkBackgroundHex', 'darkSurfaceHex', 'lightBackgroundHex', 'lightSurfaceHex',
+                         'forceDarkMode', 'cardCornerRadiusDp', 'cardBorderWidthDp', 'heroBannerHeightDp',
+                         'typographyStyle', 'homeLayoutStyle', 'heroBadgeText', 'commandCenterTitle',
+                         'membersCardTitle', 'gamesCardTitle', 'moneyCardTitle', 'fixturesCardTitle',
+                         'showHeroBanner', 'showQuickCards', 'showUpcomingMatch',
+                         'showRecentResults', 'showAnnouncements', 'showGalleryStrip',
+                         'designNotes', 'updatedAt'
+                       ]);
+      allow delete: if false;
+    }
+
+    // 10. Authorized Admin UIDs
+    match /admins/{uid} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

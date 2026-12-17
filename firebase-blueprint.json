@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Football club squad member or staff profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the member" },
+        "jerseyNumber": { "type": "integer", "description": "Squad jersey number (0-99)" },
+        "position": {
+          "type": "string",
+          "enum": ["Goalkeeper", "Defender", "Midfielder", "Forward", "Coach", "Staff"]
+        },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "email": { "type": "string", "description": "Optional email address" },
+        "roleNote": { "type": "string", "description": "Optional squad role such as Captain" },
+        "photoBase64": { "type": "string", "description": "Compressed base64 JPEG portrait" },
+        "photoUrl": { "type": "string", "description": "Optional external image URL" },
+        "joinedDate": { "type": "string", "description": "Join date label" },
+        "active": { "type": "boolean", "description": "Whether member is currently active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "jerseyNumber", "position", "phone", "active", "createdAt", "updatedAt"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Football match record across upcoming, live, and completed games",
+      "type": "object",
+      "properties": {
+        "opponent": { "type": "string" },
+        "matchDate": { "type": "string" },
+        "matchTime": { "type": "string" },
+        "venue": { "type": "string" },
+        "tournament": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPCOMING", "LIVE", "COMPLETED"] },
+        "homeScore": { "type": "integer" },
+        "awayScore": { "type": "integer" },
+        "resultLabel": { "type": "string" },
+        "scorers": { "type": "string" },
+        "notes": { "type": "string" },
+        "photoBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opponent", "matchDate", "venue", "status", "homeScore", "awayScore", "createdAt", "updatedAt"]
+    },
+    "Fixture": {
+      "title": "Fixture",
+      "description": "Scheduled upcoming football fixture",
+      "type": "object",
+      "properties": {
+        "opponent": { "type": "string" },
+        "matchDate": { "type": "string" },
+        "matchTime": { "type": "string" },
+        "venue": { "type": "string" },
+        "tournament": { "type": "string" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "POSTPONED", "COMPLETED", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opponent", "matchDate", "matchTime", "venue", "tournament", "status", "createdAt", "updatedAt"]
+    },
+    "MoneyRecord": {
+      "title": "MoneyRecord",
+      "description": "Club money collection, member contribution, or expense entry",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "amount": { "type": "number" },
+        "recordType": { "type": "string", "enum": ["CONTRIBUTION", "EXPENSE", "SPONSORSHIP"] },
+        "status": { "type": "string", "enum": ["PAID", "PENDING"] },
+        "paymentDate": { "type": "string" },
+        "monthYear": { "type": "string" },
+        "purpose": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberName", "amount", "recordType", "status", "paymentDate", "monthYear", "purpose", "createdAt", "updatedAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Club gallery photo categorized into albums",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "album": { "type": "string", "enum": ["Tournaments", "Matches", "Celebrations", "Team Photos"] },
+        "caption": { "type": "string" },
+        "photoBase64": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "takenDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "album", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Club news, notices, and document announcements",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["MATCH", "NOTICE", "FINANCE", "GALLERY", "GENERAL"] },
+        "pinned": { "type": "boolean" },
+        "attachmentName": { "type": "string" },
+        "attachmentText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "ClubInfo": {
+      "title": "ClubInfo",
+      "description": "Official S.D.Y.C Uparsholi contact and about club information",
+      "type": "object",
+      "properties": {
+        "clubName": { "type": "string" },
+        "welcomeMessage": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "locationName": { "type": "string" },
+        "mapsUrl": { "type": "string" },
+        "facebookUrl": { "type": "string" },
+        "instagramUrl": { "type": "string" },
+        "youtubeUrl": { "type": "string" },
+        "introduction": { "type": "string" },
+        "history": { "type": "string" },
+        "achievements": { "type": "string" },
+        "tournaments": { "type": "string" },
+        "awards": { "type": "string" },
+        "rulesAndRegulations": { "type": "string" },
+        "visionAndMission": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubName", "welcomeMessage", "updatedAt"]
+    },
+    "AdminSecurityConfig": {
+      "title": "AdminSecurityConfig",
+      "description": "Salted SHA-256 admin password hash configuration",
+      "type": "object",
+      "properties": {
+        "passwordHash": { "type": "string" },
+        "salt": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["passwordHash", "salt", "updatedAt"]
+    },
+    "ClubDesignConfig": {
+      "title": "ClubDesignConfig",
+      "description": "AI-customizable live app theme, typography, layout, section visibility, and branding labels",
+      "type": "object",
+      "properties": {
+        "primaryColorHex": { "type": "string" },
+        "secondaryColorHex": { "type": "string" },
+        "accentColorHex": { "type": "string" },
+        "darkBackgroundHex": { "type": "string" },
+        "darkSurfaceHex": { "type": "string" },
+        "lightBackgroundHex": { "type": "string" },
+        "lightSurfaceHex": { "type": "string" },
+        "forceDarkMode": { "type": "boolean" },
+        "cardCornerRadiusDp": { "type": "integer" },
+        "cardBorderWidthDp": { "type": "integer" },
+        "heroBannerHeightDp": { "type": "integer" },
+        "typographyStyle": { "type": "string", "enum": ["ATHLETIC", "MODERN", "TECH_MONO"] },
+        "homeLayoutStyle": { "type": "string", "enum": ["GRID", "LIST", "COMPACT"] },
+        "heroBadgeText": { "type": "string" },
+        "commandCenterTitle": { "type": "string" },
+        "membersCardTitle": { "type": "string" },
+        "gamesCardTitle": { "type": "string" },
+        "moneyCardTitle": { "type": "string" },
+        "fixturesCardTitle": { "type": "string" },
+        "showHeroBanner": { "type": "boolean" },
+        "showQuickCards": { "type": "boolean" },
+        "showUpcomingMatch": { "type": "boolean" },
+        "showRecentResults": { "type": "boolean" },
+        "showAnnouncements": { "type": "boolean" },
+        "showGalleryStrip": { "type": "boolean" },
+        "designNotes": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "primaryColorHex", "secondaryColorHex", "accentColorHex",
+        "darkBackgroundHex", "darkSurfaceHex", "lightBackgroundHex", "lightSurfaceHex",
+        "cardCornerRadiusDp", "cardBorderWidthDp", "heroBannerHeightDp",
+        "typographyStyle", "homeLayoutStyle", "heroBadgeText", "commandCenterTitle",
+        "membersCardTitle", "gamesCardTitle", "moneyCardTitle", "fixturesCardTitle",
+        "showHeroBanner", "showQuickCards", "showUpcomingMatch",
+        "showRecentResults", "showAnnouncements", "showGalleryStrip", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Publicly readable club squad members, writable only by Admin"
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Publicly readable club games and results, writable only by Admin"
+    },
+    "/fixtures/{fixtureId}": {
+      "schema": { "$ref": "#/entities/Fixture" },
+      "description": "Publicly readable fixture schedule, writable only by Admin"
+    },
+    "/money_records/{recordId}": {
+      "schema": { "$ref": "#/entities/MoneyRecord" },
+      "description": "Transparent club fund and member collection ledger, writable only by Admin"
+    },
+    "/gallery_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Publicly readable club photo gallery, writable only by Admin"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Publicly readable club announcements and notices, writable only by Admin"
+    },
+    "/club_info/{docId}": {
+      "schema": { "$ref": "#/entities/ClubInfo" },
+      "description": "Club contact details and About Our Club information, writable only by Admin"
+    },
+    "/club_design/{docId}": {
+      "schema": { "$ref": "#/entities/ClubDesignConfig" },
+      "description": "Publicly readable live app design and layout configuration, writable only by Admin"
+    },
+    "/admin_config/{docId}": {
+      "schema": { "$ref": "#/entities/AdminSecurityConfig" },
+      "description": "Admin-only security configuration storing salted password hash"
+    }
+  }
+}
